@@ -1,6 +1,7 @@
 let profile = {};
 let currentJob = {};
 let latestAnalysis = null;
+let reminderTimer = null;
 const $ = (id) => document.getElementById(id);
 const show = (el) => el.classList.remove("hidden");
 const hide = (el) => el.classList.add("hidden");
@@ -142,7 +143,55 @@ $("jobsList").addEventListener("click",async e=>{
   const btn=e.target.closest("[data-delete]");
   if(btn && confirm("Delete this saved job?")) { await api(`/api/jobs/${btn.dataset.delete}`,{method:"DELETE"}); await loadJobs(); }
 });
+async function checkQueuedJobsAndNotify() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const jobs = await api("/api/jobs");
+  const queued = jobs.filter(j => j.status === "To Apply" || (Number(j.fitScore) > 75 && j.status !== "Applied"));
+  if (queued.length) {
+    new Notification("Job application reminder", {
+      body: `${queued.length} job${queued.length === 1 ? "" : "s"} are waiting for your review.`,
+      tag: "job-review-reminder"
+    });
+  }
+  $("reminderStatus").textContent = queued.length
+    ? `${queued.length} job${queued.length === 1 ? "" : "s"} waiting for review. Next check in 30 minutes.`
+    : "No queued jobs waiting for review. Next check in 30 minutes.";
+}
+
+function startReminder() {
+  if (reminderTimer) clearInterval(reminderTimer);
+  checkQueuedJobsAndNotify().catch(()=>{});
+  reminderTimer = setInterval(checkQueuedJobsAndNotify, 30 * 60 * 1000);
+}
+
+$("enableNotifications").addEventListener("click", async()=>{
+  if (!("Notification" in window)) {
+    $("reminderStatus").textContent = "Browser notifications are not supported here.";
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  if (permission === "granted") {
+    $("reminderStatus").textContent = "Reminders enabled. The first check starts now.";
+    $("enableNotifications").textContent = "Notifications enabled";
+    startReminder();
+  } else {
+    $("reminderStatus").textContent = "Notification permission was not granted.";
+  }
+});
+
+$("testNotification").addEventListener("click", async()=>{
+  if (!("Notification" in window) || Notification.permission !== "granted") {
+    $("reminderStatus").textContent = "Enable browser notifications first.";
+    return;
+  }
+  new Notification("Gemini Job Copilot", {body:"Browser reminders are working."});
+});
 (async()=>{
+  if ("Notification" in window && Notification.permission === "granted") {
+    $("enableNotifications").textContent = "Notifications enabled";
+    $("reminderStatus").textContent = "Reminders enabled. The first check starts now.";
+    startReminder();
+  }
   try {
     const health=await api("/api/health");
     $("apiStatus").textContent=health.geminiConfigured?`Gemini connected · ${health.model}`:"Gemini API key not configured";
