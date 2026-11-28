@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gemini Job Copilot</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top"><div><div class="eyebrow">PERSONAL JOB SEARCH WORKSPACE</div><h1>Gemini Job Copilot</h1><p>Find better-fit roles. Prepare stronger applications. Stay in control.</p></div><div id="apiStatus" class="status">Checking Gemini…</div></header>
+<main>
+  <section class="platforms panel">
+    <div><h2>Job platforms</h2><p>Open a platform, find a role manually, then paste its details below.</p></div>
+    <nav class="platformLinks">
+      <a target="_blank" rel="noreferrer" href="https://www.linkedin.com/jobs/">LinkedIn</a>
+      <a target="_blank" rel="noreferrer" href="https://www.naukri.com/">Naukri</a>
+      <a target="_blank" rel="noreferrer" href="https://in.indeed.com/">Indeed</a>
+      <a target="_blank" rel="noreferrer" href="https://www.foundit.in/">Foundit</a>
+    </nav>
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="sectionHead"><div><div class="eyebrow">STEP 1</div><h2>Analyze a job</h2></div><span class="tag">Gemini AI</span></div>
+      <form id="jobForm">
+        <div class="grid2">
+          <label>Job title<input name="title" placeholder="Senior Angular Developer" required></label>
+          <label>Company<input name="company" placeholder="Company name"></label>
+          <label>Location<input name="location" placeholder="Mumbai / Pune / Remote"></label>
+          <label>Job URL<input name="url" type="url" placeholder="https://…"></label>
+        </div>
+        <label>Job description<textarea name="description" rows="9" placeholder="Paste the complete job description here…" required></textarea></label>
+        <button class="primary" type="submit">Analyze with Gemini</button>
+      </form>
+      <div id="analysis" class="result hidden"></div>
+    </section>
+
+    <aside class="panel profilePanel">
+      <div class="sectionHead"><div><div class="eyebrow">YOUR PROFILE</div><h2>Candidate details</h2></div><button id="editProfile" class="secondary" type="button">Edit</button></div>
+      <div id="profileSummary"></div>
+      <div id="profileEditor" class="hidden">
+        <label>Email<input id="email" type="email" placeholder="Your email"></label>
+        <label>Phone<input id="phone" placeholder="Your phone number"></label>
+        <label>Notice period<input id="noticePeriod" placeholder="e.g. 30 days / Immediate"></label>
+        <label>Resume text<textarea id="resumeText" rows="7" placeholder="Paste your resume text to improve matching and answers."></textarea></label>
+        <button id="saveProfile" class="primary" type="button">Save profile</button>
+      </div>
+      <p class="hint">Your profile is stored locally on this computer. Add your contact details and resume before generating application answers.</p>
+    </aside>
+  </div>
+
+  <section class="panel">
+    <div class="sectionHead"><div><div class="eyebrow">STEP 2</div><h2>Application answers</h2></div></div>
+    <p class="muted">Paste screening questions from the application. Gemini drafts truthful answers using your profile.</p>
+    <textarea id="questions" rows="4" placeholder="One question per line, e.g.&#10;How many years of Angular experience do you have?&#10;What is your current CTC?&#10;What is your notice period?"></textarea>
+    <button id="generateAnswers" class="primary" type="button">Generate draft answers</button>
+    <div id="answers" class="result hidden"></div>
+  </section>
+
+  <section class="panel">
+    <div class="sectionHead"><div><div class="eyebrow">STEP 3</div><h2>Application tracker</h2></div><span id="jobCount" class="tag">0 jobs</span></div>
+    <div id="jobsList" class="jobsList"><p class="muted">No saved jobs yet. Analyze a role and save it to your tracker.</p></div>
+  </section>
+
+  <section class="notice"><strong>75% threshold is enabled.</strong> Roles scoring above 75 are added to the tracker as “To Apply” for your review. This tool never logs in or submits applications automatically.</section>
+  <section class="notice"><strong>Human review is required.</strong> Review every generated answer and submit yourself on the platform.</section>
+</main>
+<script src="/app.js"></script>
+</body></html>

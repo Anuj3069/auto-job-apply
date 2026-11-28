@@ -1,0 +1,24 @@
+{
+  "name": "Anuj Gupta",
+  "headline": "Full Stack Developer | Angular | React.js | Node.js",
+  "experienceYears": 5,
+  "currentCompany": "Verdantis",
+  "currentCompanySince": "September 2025",
+  "currentLocation": "Mumbai, India",
+  "preferredLocations": ["Mumbai", "Pune", "Bengaluru", "Hyderabad"],
+  "openToRelocation": true,
+  "currentCtcLpa": 10.5,
+  "targetCtcMinLpa": 16,
+  "targetCtcMaxLpa": 20,
+  "preferredCompanies": ["Established MNCs", "Product companies"],
+  "skills": [
+    "Angular", "React.js", "TypeScript", "JavaScript", "Node.js",
+    "Express.js", "MongoDB", "REST APIs", "AWS", "JWT", "OAuth", "Jest"
+  ],
+  "education": "B.E. Computer Engineering",
+  "email": "",
+  "phone": "",
+  "noticePeriod": "",
+  "resumeText": "",
+  "excludedRequirements": ["Java-mandatory roles", "Startup-only opportunities"]
+}
