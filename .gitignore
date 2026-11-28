@@ -1,3 +1,4 @@
 node_modules/
 .env
 data/jobs.json
+data/discovered-jobs.json
