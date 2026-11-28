@@ -28,9 +28,48 @@ function renderProfile() {
 async function loadJobs() {
   const jobs = await api("/api/jobs");
   $("jobCount").textContent = `${jobs.length} jobs`;
-  $("jobsList").innerHTML = jobs.length ? jobs.map(j=>`
-    <div class="job"><div><strong>${esc(j.title || "Untitled role")}</strong><small>${esc(j.company||"Company not specified")} · ${esc(j.location||"Location not specified")} · ${esc(j.recommendation||"Not analyzed")}</small><small>${esc(j.url||"")}</small></div>
-    <div><select data-status="${esc(j.id)}"><option ${j.status==="Saved"?"selected":""}>Saved</option><option ${j.status==="To Apply"?"selected":""}>To Apply</option><option ${j.status==="Applied"?"selected":""}>Applied</option><option ${j.status==="Interview"?"selected":""}>Interview</option><option ${j.status==="Rejected"?"selected":""}>Rejected</option><option ${j.status==="Closed"?"selected":""}>Closed</option></select><button class="copy" data-delete="${esc(j.id)}">Delete</button></div></div>`).join("") : `<p class="muted">No saved jobs yet. Analyze a role and save it to your tracker.</p>`;
+
+  const appliedJobs = jobs.filter(j => j.status === "Applied");
+  $("appliedCount").textContent = appliedJobs.length;
+  const platformCounts = {LinkedIn:0, Naukri:0, Indeed:0, Foundit:0, Other:0};
+  appliedJobs.forEach(j => {
+    const platform = j.platform || "Other";
+    if (Object.prototype.hasOwnProperty.call(platformCounts, platform)) platformCounts[platform]++;
+    else platformCounts.Other++;
+  });
+  $("linkedinCount").textContent = platformCounts.LinkedIn;
+  $("naukriCount").textContent = platformCounts.Naukri;
+  $("indeedCount").textContent = platformCounts.Indeed;
+  $("founditCount").textContent = platformCounts.Foundit;
+  $("otherCount").textContent = platformCounts.Other;
+
+  $("jobsList").innerHTML = jobs.length ? jobs.map(j=>{
+    const platform = j.platform || "Other";
+    const applicationDate = j.applicationDate || "";
+    const appliedMeta = j.status === "Applied"
+      ? `<small class="appliedMeta">Applied via ${esc(platform)}${applicationDate ? ` on ${esc(applicationDate)}` : ""}</small>`
+      : "";
+
+    const statusOptions = ["Saved","To Apply","Applied","Interview","Rejected","Closed"]
+      .map(option => `<option ${j.status === option ? "selected" : ""}>${option}</option>`).join("");
+    const platformOptions = ["LinkedIn","Naukri","Indeed","Foundit","Other"]
+      .map(option => `<option ${platform === option ? "selected" : ""}>${option}</option>`).join("");
+
+    return `<div class="job">
+      <div>
+        <strong>${esc(j.title || "Untitled role")}</strong>
+        <small>${esc(j.company||"Company not specified")} · ${esc(j.location||"Location not specified")} · ${esc(j.recommendation||"Not analyzed")}</small>
+        <small>${esc(j.url||"")}</small>
+        ${appliedMeta}
+      </div>
+      <div class="jobActions">
+        <select data-status="${esc(j.id)}">${statusOptions}</select>
+        <select data-platform="${esc(j.id)}" aria-label="Application platform">${platformOptions}</select>
+        <input class="applicationDate" type="date" data-application-date="${esc(j.id)}" value="${esc(applicationDate)}" aria-label="Application date">
+        <button class="copy" data-delete="${esc(j.id)}">Delete</button>
+      </div>
+    </div>`;
+  }).join("") : `<p class="muted">No saved jobs yet. Analyze a role and save it to your tracker.</p>`;
 }
 $("jobForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -84,7 +123,20 @@ $("generateAnswers").addEventListener("click",async()=>{
   } catch(err) { $("answers").innerHTML=`<p>${esc(err.message)}</p>`; }
 });
 $("jobsList").addEventListener("change",async e=>{
-  if(e.target.matches("[data-status]")) { await api(`/api/jobs/${e.target.dataset.status}`,{method:"PATCH",body:JSON.stringify({status:e.target.value})}); }
+  if(e.target.matches("[data-status]")) {
+    const updates = {status:e.target.value};
+    if(e.target.value === "Applied") updates.applicationDate = new Date().toISOString().slice(0,10);
+    await api(`/api/jobs/${e.target.dataset.status}`,{method:"PATCH",body:JSON.stringify(updates)});
+    await loadJobs();
+  }
+  if(e.target.matches("[data-platform]")) {
+    await api(`/api/jobs/${e.target.dataset.platform}`,{method:"PATCH",body:JSON.stringify({platform:e.target.value})});
+    await loadJobs();
+  }
+  if(e.target.matches("[data-application-date]")) {
+    await api(`/api/jobs/${e.target.dataset.applicationDate}`,{method:"PATCH",body:JSON.stringify({applicationDate:e.target.value})});
+    await loadJobs();
+  }
 });
 $("jobsList").addEventListener("click",async e=>{
   const btn=e.target.closest("[data-delete]");
