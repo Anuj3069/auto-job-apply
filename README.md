@@ -90,6 +90,16 @@ Open **Edit** and add your email, phone, notice period and resume text. Review `
 - **Port already in use:** change `PORT=3001` in `.env`, restart, and open http://localhost:3001.
 - **Node version:** run `node -v`; use Node.js 22 or newer.
 
+## Deploy to Render
+
+1. Push this repository to GitHub.
+2. In Render, choose **New > Blueprint** and select the repository.
+3. Render reads `render.yaml` automatically.
+4. Set `GEMINI_API_KEY` in the Render environment settings.
+5. Deploy and open the generated `*.onrender.com` URL.
+
+The free Render filesystem is ephemeral. Profile and job data stored in `data/` may reset when the service restarts unless a persistent disk is configured. Do not expose the service publicly without authentication.
+
 ## Project structure
 
 ```text
