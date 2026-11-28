@@ -12,6 +12,7 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.join(__dirname, "data");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const PROFILE_FILE = path.join(DATA_DIR, "profile.json");
+const DISCOVERED_FILE = path.join(DATA_DIR, "discovered-jobs.json");
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -46,6 +47,88 @@ async function geminiJson(prompt) {
     if (match) return JSON.parse(match[0]);
     throw new Error("Gemini returned an unexpected response. Please try again.");
   }
+}
+
+function getJobSearchTerms(profile) {
+  const base = [profile.headline, ...(profile.skills || [])];
+  return [...new Set(base.join(" ").split(/[^a-zA-Z0-Z+.#]+/).filter(word => word.length >= 2))];
+}
+
+function calculatePublicJobFit(profile, job) {
+  const text = `${job.title || ""} ${job.description || ""} ${job.tags?.join(" ") || ""}`.toLowerCase();
+  const skills = (profile.skills || []).map(skill => String(skill).toLowerCase()).filter(Boolean);
+  const matched = skills.filter(skill => text.includes(skill));
+  const headlineTerms = String(profile.headline || "").toLowerCase().split(/[^a-zA-Z0-9+.#]+/).filter(term => term.length >= 4);
+  const headlineMatches = headlineTerms.filter(term => text.includes(term));
+  const skillScore = skills.length ? (matched.length / skills.length) * 75 : 0;
+  const headlineScore = headlineTerms.length ? (headlineMatches.length / headlineTerms.length) * 25 : 0;
+  const score = Math.round(skillScore + headlineScore);
+  return { fitScore: Math.min(score, 100), matchedSkills: [...new Set([...matched, ...headlineMatches])] };
+}
+
+async function discoverPublicJobs() {
+  const profile = await readJson(PROFILE_FILE, {});
+  const existing = await readJson(DISCOVERED_FILE, []);
+  const jobs = [];
+
+  const remotiveUrl = "https://remotive.com/api/remote-jobs?limit=50";
+  const remotiveResponse = await fetch(remotiveUrl);
+  if (remotiveResponse.ok) {
+    const remotive = await remotiveResponse.json();
+    for (const item of remotive.jobs || []) {
+      const job = {
+        id: `remotive-${item.id || item.url}`,
+        source: "Remotive",
+        title: item.title,
+        company: item.company_name,
+        location: item.candidate_required_location || "Remote",
+        url: item.url,
+        description: item.description || "",
+        tags: item.tags || [],
+        publishedAt: item.publication_date || null
+      };
+      jobs.push(job);
+    }
+  }
+
+  const arbeitnowResponse = await fetch("https://www.arbeitnow.com/api/job-board-api");
+  if (arbeitnowResponse.ok) {
+    const arbeitnow = await arbeitnowResponse.json();
+    for (const item of arbeitnow.data || []) {
+      const job = {
+        id: `arbeitnow-${item.slug || item.url}`,
+        source: "Arbeitnow",
+        title: item.title,
+        company: item.company_name,
+        location: item.location || "Location not specified",
+        url: item.url,
+        description: item.description || "",
+        tags: item.tags || [],
+        publishedAt: item.created_at ? new Date(item.created_at * 1000).toISOString() : null
+      };
+      jobs.push(job);
+    }
+  }
+
+  const byUrl = new Map(existing.map(job => [job.url, job]));
+  for (const job of jobs) {
+    const fit = calculatePublicJobFit(profile, job);
+    if (fit.fitScore >= 40 && job.url && !byUrl.has(job.url)) {
+      byUrl.set(job.url, {
+        ...job,
+        fitScore: fit.fitScore,
+        matchingSkills: fit.matchedSkills,
+        discoveredAt: new Date().toISOString(),
+        status: "New"
+      });
+    }
+  }
+
+  const discovered = [...byUrl.values()].sort((a, b) =>
+    new Date(b.discoveredAt || b.publishedAt || 0) - new Date(a.discoveredAt || a.publishedAt || 0)
+  ).slice(0, 100);
+  await writeJson(DISCOVERED_FILE, discovered);
+  return discovered;
 }
 
 app.get("/api/profile", async (_req, res) => {
@@ -147,5 +230,17 @@ app.get("/api/health", (_req, res) => res.json({
   ok: true, geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
   model: process.env.GEMINI_MODEL || "gemini-3.8-flash"
 }));
+
+app.get("/api/discovered-jobs", async (_req, res) => {
+  res.json(await readJson(DISCOVERED_FILE, []));
+});
+
+app.post("/api/discovered-jobs/search", async (_req, res) => {
+  try {
+    res.json(await discoverPublicJobs());
+  } catch (e) {
+    res.status(502).json({ error: `Public job search failed: ${e.message}` });
+  }
+});
 
 app.listen(PORT, () => console.log(`Gemini Job Copilot running at http://localhost:${PORT}`));

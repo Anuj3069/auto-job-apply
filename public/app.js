@@ -2,6 +2,7 @@ let profile = {};
 let currentJob = {};
 let latestAnalysis = null;
 let reminderTimer = null;
+let publicSearchTimer = null;
 const $ = (id) => document.getElementById(id);
 const show = (el) => el.classList.remove("hidden");
 const hide = (el) => el.classList.add("hidden");
@@ -71,6 +72,19 @@ async function loadJobs() {
       </div>
     </div>`;
   }).join("") : `<p class="muted">No saved jobs yet. Analyze a role and save it to your tracker.</p>`;
+}
+async function loadDiscoveredJobs() {
+  const jobs = await api("/api/discovered-jobs");
+  $("discoveredJobs").innerHTML = jobs.length ? jobs.map(job=>`
+    <div class="job">
+      <div>
+        <strong>${esc(job.title || "Untitled role")}</strong>
+        <small>${esc(job.company || "Company not specified")} · ${esc(job.location || "Location not specified")} · ${esc(job.source || "Public feed")}</small>
+        <small>Fit: ${esc(job.fitScore || 0)}% · ${esc((job.matchingSkills || []).join(", "))}</small>
+        ${job.url ? `<a href="${esc(job.url)}" target="_blank" rel="noreferrer">Open public job</a>` : ""}
+      </div>
+      <span class="tag">${esc(job.status || "New")}</span>
+    </div>`).join("") : `<p class="muted">No matching public jobs yet.</p>`;
 }
 $("jobForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -193,8 +207,31 @@ $("testNotification").addEventListener("click", async()=>{
     startReminder();
   }
   try {
+    startPublicSearch();
+    await loadDiscoveredJobs();
     const health=await api("/api/health");
     $("apiStatus").textContent=health.geminiConfigured?`Gemini connected · ${health.model}`:"Gemini API key not configured";
     profile=await api("/api/profile"); renderProfile(); await loadJobs();
   } catch(e) { $("apiStatus").textContent="Server connection error"; }
 })();
+async function searchPublicJobs(showMessage=true) {
+  const before = await api("/api/discovered-jobs");
+  const beforeUrls = new Set(before.map(job => job.url));
+  $("searchPublicJobs").disabled = true;
+  $("searchPublicJobs").textContent = "Searching…";
+  try {
+    const jobs = await api("/api/discovered-jobs/search", {method:"POST", body:"{}"});
+    await loadDiscoveredJobs();
+    const newJobs = jobs.filter(job => job.url && !beforeUrls.has(job.url));
+    if (newJobs.length && "Notification" in window && Notification.permission === "granted") {
+      new Notification(`${newJobs.length} matching job${newJobs.length === 1 ? "" : "s"} found`, {
+        body: newJobs.slice(0,3).map(job => job.title).join(" • "),
+        tag: "public-job-discovery"
+      });
+    }
+  } finally {
+    $("searchPublicJobs").disabled = false;
+    $("searchPublicJobs").textContent = "Search now";
+  }
+}
+$("searchPublicJobs").addEventListener("click", ()=>searchPublicJobs(true).catch(err=>alert(err.message)));
